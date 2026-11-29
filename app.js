@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.3';   // sube con cada cambio para comprobar que el iPhone se ha actualizado
+const VERSION = '0.4';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -288,7 +288,31 @@ if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
 
-// Al volver a la app (p. ej. al día siguiente), refrescar "próxima clase"
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pintar(); });
+// ---- ¿Hay una versión nueva publicada? ----
+async function comprobarVersion() {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const publicada = (await r.text()).trim();
+    if (publicada && publicada !== VERSION) {
+      $('nuevaVersionNum').textContent = publicada;
+      $('avisoVersion').hidden = false;
+    }
+  } catch (e) { /* sin conexión: no pasa nada */ }
+}
+$('btnActualizar').addEventListener('click', async () => {
+  $('btnActualizar').textContent = 'Actualizando…';
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) await reg.update();
+  } catch (e) {}
+  location.reload();
+});
+
+// Al volver a la app (p. ej. al día siguiente): refrescar "próxima clase" y buscar versión nueva
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { pintar(); comprobarVersion(); }
+});
+comprobarVersion();
 
 pintar();

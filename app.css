@@ -78,6 +78,7 @@ dialog input[type=range] { width: 100%; margin-top: 8px; }
   margin: 12px 16px 0; padding: 12px 14px; border-radius: 12px; font-size: 15px;
 }
 .aviso strong { display: block; }
+.aviso.info { background: var(--card); color: var(--text); border: 2px solid var(--accent); }
 
 .pestanas {
   position: fixed; left: 0; right: 0; bottom: 0; display: flex;

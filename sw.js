@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Estrategia: intenta descargar siempre la versión nueva; si no hay internet, usa la copia guardada.
-const CACHE = 'clases-v3';
+const CACHE = 'clases-v4';
 const ARCHIVOS = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'
@@ -22,7 +22,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    // cache: 'no-cache' obliga a preguntar a GitHub si hay versión nueva (evita copias de hasta 10 min)
+    fetch(req, { cache: 'no-cache' })
       .then(resp => {
         if (resp.ok) {
           const copia = resp.clone();
