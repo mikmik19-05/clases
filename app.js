@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.4';   // debe coincidir con version.txt; sube con cada cambio
+const VERSION = '0.5';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -150,11 +150,13 @@ function pintar() {
     const al = alumnoPorId(c.alumnoId);
     const cal = el('a', { className: 'mini', href: '#', textContent: '📅', title: 'Añadir al calendario' });
     enlaceCalendario(cal, c);
-    lista.append(el('div', { className: 'fila' + (aFecha(c.inicio) < ahora ? ' pasada' : '') },
-      el('div', { className: 'filaTexto' },
-        el('div', { textContent: 'Clase ' + (al ? al.nombre : '?') }),
-        el('div', { className: 'sub', textContent: textoFechaClase(c) + ' · ' + textoDuracion(c.duracionPrevistaMin) })),
-      cal));
+    const yaPaso = aFecha(c.inicio) < ahora;
+    const texto = el('button', { className: 'filaTexto tocable', type: 'button' },
+      el('div', { textContent: 'Clase ' + (al ? al.nombre : '?') }),
+      el('div', { className: 'sub', textContent: textoFechaClase(c) + ' · ' + textoDuracion(c.duracionPrevistaMin) }),
+      ...(yaPaso ? [el('div', { className: 'sub', textContent: 'Toca para registrar la duración' })] : []));
+    texto.addEventListener('click', () => abrirTerminar(c));
+    lista.append(el('div', { className: 'fila' + (yaPaso ? ' pasada' : '') }, texto, cal));
   });
 
   // --- Alumnos ---
@@ -173,7 +175,9 @@ function pintar() {
   });
 
   // --- Ajustes ---
-  $('precioGeneral').textContent = euros(datos.ajustes.precioHoraCent);
+  if (document.activeElement !== $('precioGeneral')) {
+    $('precioGeneral').value = String(datos.ajustes.precioHoraCent / 100).replace('.', ',');
+  }
   document.querySelectorAll('.precioGeneralTxt').forEach(s => s.textContent = euros(datos.ajustes.precioHoraCent) + '/h');
 }
 
@@ -261,6 +265,53 @@ $('formClase').addEventListener('submit', e => {
   enlaceCalendario(nuevo, clase);
   nuevo.addEventListener('click', () => setTimeout(() => $('dlgCalendario').close(), 500));
   $('dlgCalendario').showModal();
+});
+
+// --- Terminar clase: duración real e importe ---
+// Importe = precio/hora × minutos / 60, redondeado al céntimo. 1 h 30 min a 20 € = 30 €.
+const calcularImporte = (precioHoraCent, minutos) => Math.round(precioHoraCent * minutos / 60);
+
+let claseTerminando = null;
+function pintarTerminar() {
+  const al = alumnoPorId(claseTerminando.alumnoId);
+  const precio = al ? precioDeAlumno(al) : datos.ajustes.precioHoraCent;
+  const min = $('terDuracion').value * 30;
+  $('terDurTexto').textContent = textoDuracion(min);
+  $('terPrecio').textContent = 'A ' + euros(precio) + '/h';
+  $('terImporte').textContent = euros(calcularImporte(precio, min));
+}
+$('terDuracion').addEventListener('input', pintarTerminar);
+
+function abrirTerminar(clase) {
+  claseTerminando = clase;
+  const al = alumnoPorId(clase.alumnoId);
+  $('terTitulo').textContent = 'Clase ' + (al ? al.nombre : '?');
+  $('terFecha').textContent = textoFechaClase(clase);
+  $('terDuracion').value = clase.duracionPrevistaMin / 30;
+  pintarTerminar();
+  $('dlgTerminar').showModal();
+}
+
+$('formTerminar').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = claseTerminando, al = alumnoPorId(c.alumnoId);
+  c.duracionMin = $('terDuracion').value * 30;
+  c.precioHoraCent = al ? precioDeAlumno(al) : datos.ajustes.precioHoraCent;   // precio congelado
+  c.importeCent = calcularImporte(c.precioHoraCent, c.duracionMin);
+  c.terminadaEn = new Date().toISOString();
+  guardar();
+  $('dlgTerminar').close();
+});
+
+// --- Precio general ---
+$('formPrecio').addEventListener('submit', e => {
+  e.preventDefault();
+  const p = leerPrecio($('precioGeneral').value);
+  if (p == null || Number.isNaN(p)) return alert('El precio no es válido. Ejemplo: 20 o 22,50');
+  datos.ajustes.precioHoraCent = p;
+  $('precioGeneral').blur();
+  guardar();
+  alert('Precio general guardado: ' + euros(p) + '/h');
 });
 
 /* =====================================================================

@@ -60,7 +60,14 @@
       <div class="card lista" id="listaAlumnos"></div>
       <button class="boton secundario" id="btnNuevoAlumno">+ Añadir alumno</button>
       <h2>Precio</h2>
-      <div class="card vacio">Precio general: <span id="precioGeneral"></span> por hora. (Se podrá cambiar en el paso 4.)</div>
+      <form class="card" id="formPrecio">
+        <label for="precioGeneral" class="etiqueta">Precio general por hora (€)</label>
+        <div class="fila2">
+          <input id="precioGeneral" type="text" inputmode="decimal" autocomplete="off" class="campo">
+          <button type="submit" class="boton boton-corto">Guardar</button>
+        </div>
+        <p class="ayuda">Se aplica a los alumnos sin precio propio. Las clases ya terminadas no cambian.</p>
+      </form>
       <p class="version">Versión <span id="version"></span></p>
     </section>
   </main>
@@ -109,6 +116,25 @@
       <div class="botones">
         <button type="button" class="boton secundario" data-cerrar>Cancelar</button>
         <button type="submit" class="boton">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ VENTANA: TERMINAR CLASE ============ -->
+  <dialog id="dlgTerminar">
+    <form id="formTerminar">
+      <h3 id="terTitulo"></h3>
+      <p class="sub" id="terFecha"></p>
+      <label for="terDuracion">¿Cuánto ha durado?</label>
+      <input id="terDuracion" type="range" min="1" max="8" step="1">
+      <div class="dur" id="terDurTexto"></div>
+      <div class="calculo">
+        <div class="sub" id="terPrecio"></div>
+        <div class="importe" id="terImporte"></div>
+      </div>
+      <div class="botones">
+        <button type="button" class="boton secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton">Clase terminada</button>
       </div>
     </form>
   </dialog>
