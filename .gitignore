@@ -1,0 +1,6 @@
+# Nunca subir datos reales: copias de seguridad exportadas desde la app
+*.json
+!manifest.webmanifest
+copias/
+backup*/
+*copia*

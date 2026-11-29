@@ -1,0 +1,10 @@
+{
+  "name": "Clases particulares",
+  "short_name": "Clases",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f8",
+  "theme_color": "#0a7cff"
+}
