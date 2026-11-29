@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.8';   // debe coincidir con version.txt; sube con cada cambio
+const VERSION = '0.9';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -628,7 +628,7 @@ document.querySelectorAll('.pestanas button').forEach(boton => {
     const destino = boton.dataset.pantalla;
     document.querySelectorAll('.pantalla').forEach(p => p.hidden = p.id !== destino);
     document.querySelectorAll('.pestanas button').forEach(b => b.classList.toggle('activa', b === boton));
-    window.scrollTo(0, 0);
+    document.querySelector('main').scrollTop = 0;
   });
 });
 

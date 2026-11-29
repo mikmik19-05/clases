@@ -9,13 +9,22 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+/* La página entera no se mueve: solo se desplaza <main>. Así el menú de abajo
+   se queda quieto aunque el iPhone haga el "rebote" al llegar al final. */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+             background: var(--bg); color: var(--text); }
 body {
   font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column;
   padding-top: env(safe-area-inset-top);
-  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
 }
-main { padding: 16px; max-width: 600px; margin: 0 auto; }
+main {
+  flex: 1; min-height: 0; width: 100%;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 16px max(16px, calc((100% - 600px) / 2)) 24px;
+}
+body > .aviso { flex: none; }
 h1 { font-size: 32px; margin: 8px 0 16px; }
 .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
 .etiqueta { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
@@ -104,7 +113,7 @@ label.fila { cursor: pointer; }
 .aviso.info { background: var(--card); color: var(--text); border: 2px solid var(--accent); }
 
 .pestanas {
-  position: fixed; left: 0; right: 0; bottom: 0; display: flex;
+  flex: none; display: flex;
   background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
