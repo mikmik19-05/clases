@@ -39,6 +39,7 @@
         <div class="importe" id="totalPendiente">0,00 €</div>
         <div class="sub" id="numPendientes"></div>
       </div>
+      <button type="button" class="aviso aviso-boton" id="avisoCopia" hidden></button>
       <div class="card">
         <div class="etiqueta">Próxima clase</div>
         <div id="proximaClase"></div>
@@ -77,6 +78,16 @@
         </div>
         <p class="ayuda">Se aplica a los alumnos sin precio propio. Las clases ya terminadas no cambian.</p>
       </form>
+      <h2>Copia de seguridad</h2>
+      <div class="card">
+        <p class="sub" id="ultimaCopia"></p>
+        <p class="ayuda">Los datos solo están en este iPhone. Si borras el icono, se pierden.
+          Guarda la copia en <em>Archivos → iCloud Drive</em> de vez en cuando.</p>
+        <button type="button" class="boton" id="btnExportar">Exportar copia</button>
+        <a class="boton secundario" id="btnDescargar" href="#">Descargar copia (si «Exportar» no funciona)</a>
+        <button type="button" class="boton secundario" id="btnImportar">Importar copia…</button>
+        <input type="file" id="archivoImportar" hidden>
+      </div>
       <p class="version">Versión <span id="version"></span></p>
     </section>
   </main>

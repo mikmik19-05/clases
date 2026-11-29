@@ -92,6 +92,8 @@ label.fila { cursor: pointer; }
 .acciones { display: flex; flex-direction: column; align-items: center; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .enlace.peligro { color: #e5484d; }
 .aviso-dentro { background: var(--warn-bg); color: var(--warn-text); padding: 10px 12px; border-radius: 10px; font-size: 15px; }
+.aviso-boton { display: block; width: 100%; margin: 0 0 16px; border: 0; text-align: left;
+  font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; }
 .ayuda { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 
 .aviso {

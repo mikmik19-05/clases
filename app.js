@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.7';   // debe coincidir con version.txt; sube con cada cambio
+const VERSION = '0.8';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -227,6 +227,7 @@ function pintar() {
     $('precioGeneral').value = String(datos.ajustes.precioHoraCent / 100).replace('.', ',');
   }
   document.querySelectorAll('.precioGeneralTxt').forEach(s => s.textContent = euros(datos.ajustes.precioHoraCent) + '/h');
+  pintarCopia();
 }
 
 /* =====================================================================
@@ -510,6 +511,96 @@ $('btnDetReabrir').addEventListener('click', () => {
 
 $('btnDetBorrar').addEventListener('click', () => {
   if (borrarClase(claseDetalle)) $('dlgDetalle').close();
+});
+
+// --- Copia de seguridad ---
+const CLAVE_ULTIMA_COPIA = 'clases-ultima-copia';
+const CLAVE_ANTERIOR = 'clases-datos-antes-de-importar';
+const DIAS_AVISO_COPIA = 30;
+
+const hoyTexto = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const nombreCopia = () => 'clases-copia-' + hoyTexto() + '.json';
+const textoCopia = () => JSON.stringify(Object.assign({ app: 'clases-particulares', exportadaEn: new Date().toISOString() }, datos), null, 2);
+
+function leerUltimaCopia() { try { return localStorage.getItem(CLAVE_ULTIMA_COPIA); } catch (e) { return null; } }
+function apuntarCopia() {
+  try { localStorage.setItem(CLAVE_ULTIMA_COPIA, new Date().toISOString()); } catch (e) {}
+  pintarCopia();
+}
+
+function pintarCopia() {
+  const ultima = leerUltimaCopia();
+  $('ultimaCopia').textContent = ultima
+    ? 'Última copia exportada: ' + fmtFechaCorta.format(new Date(ultima))
+    : 'Aún no has exportado ninguna copia.';
+  const hayDatos = datos.clases.length > 0;
+  const dias = ultima ? (Date.now() - new Date(ultima)) / 86400000 : Infinity;
+  $('avisoCopia').hidden = !hayDatos || dias < DIAS_AVISO_COPIA;
+  $('avisoCopia').textContent = ultima
+    ? '💾 Hace más de ' + DIAS_AVISO_COPIA + ' días que no haces copia de seguridad. Toca aquí.'
+    : '💾 Aún no has hecho ninguna copia de seguridad. Toca aquí.';
+}
+$('avisoCopia').addEventListener('click', () => document.querySelector('[data-pantalla=ajustes]').click());
+
+// Exportar con el menú Compartir (permite "Guardar en Archivos")
+$('btnExportar').addEventListener('click', async () => {
+  const archivo = new File([textoCopia()], nombreCopia(), { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo] });
+      apuntarCopia();
+      alert('Copia exportada. Comprueba que la has guardado en Archivos (iCloud Drive).');
+    } catch (err) {
+      if (err.name !== 'AbortError') alert('No se pudo exportar: ' + err.message + '\nPrueba con «Descargar copia».');
+    }
+  } else {
+    alert('Este dispositivo no permite compartir archivos. Usa «Descargar copia».');
+  }
+});
+
+// Alternativa: enlace de descarga (el mismo método que el calendario)
+$('btnDescargar').addEventListener('click', () => {
+  const a = $('btnDescargar');
+  a.href = URL.createObjectURL(new Blob([textoCopia()], { type: 'application/json' }));
+  a.download = nombreCopia();
+  setTimeout(apuntarCopia, 500);
+});
+
+// Comprueba que un archivo es una copia válida de esta app
+function validarCopia(obj) {
+  if (!obj || typeof obj !== 'object') return 'El archivo no es una copia de esta app.';
+  if (obj.app !== 'clases-particulares') return 'El archivo no es una copia de esta app.';
+  if (!Array.isArray(obj.alumnos) || !Array.isArray(obj.clases) || !obj.ajustes) return 'La copia está incompleta o dañada.';
+  if (typeof obj.ajustes.precioHoraCent !== 'number') return 'La copia está dañada (precio).';
+  for (const a of obj.alumnos) if (!a.id || typeof a.nombre !== 'string') return 'La copia está dañada (alumnos).';
+  for (const c of obj.clases) {
+    if (!c.id || !c.alumnoId || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(c.inicio || '') ||
+        typeof c.duracionPrevistaMin !== 'number') return 'La copia está dañada (clases).';
+  }
+  return null;
+}
+
+$('btnImportar').addEventListener('click', () => { $('archivoImportar').value = ''; $('archivoImportar').click(); });
+$('archivoImportar').addEventListener('change', async () => {
+  const archivo = $('archivoImportar').files[0];
+  if (!archivo) return;
+  let obj;
+  try { obj = JSON.parse(await archivo.text()); }
+  catch (e) { return alert('No se puede leer el archivo. ¿Seguro que es una copia de esta app (.json)?'); }
+  const error = validarCopia(obj);
+  if (error) return alert(error);
+
+  const fecha = obj.exportadaEn ? fmtFechaCorta.format(new Date(obj.exportadaEn)) : 'fecha desconocida';
+  if (!confirm('¿Restaurar esta copia?\n\nCopia del ' + fecha + ': ' + obj.alumnos.length + ' alumnos, ' +
+               obj.clases.length + ' clases.\nAhora tienes: ' + datos.alumnos.length + ' alumnos, ' +
+               datos.clases.length + ' clases.\n\nLos datos actuales se sustituirán por los de la copia.')) return;
+
+  try { localStorage.setItem(CLAVE_ANTERIOR, JSON.stringify(datos)); } catch (e) {}   // por si acaso
+  delete obj.app; delete obj.exportadaEn;
+  datos = Object.assign(structuredClone(DATOS_INICIALES), obj);
+  seleccion.clear();
+  guardar();
+  alert('Copia restaurada.');
 });
 
 // --- Precio general ---
