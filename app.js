@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.5';   // debe coincidir con version.txt; sube con cada cambio
+const VERSION = '0.6';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -54,7 +54,8 @@ function aFecha(inicio) {
   return new Date(y, mo - 1, d, hh, mm);
 }
 const fmtDia = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-const fmtHora = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+const fmtFechaCorta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtHora =new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
 function textoFechaClase(clase) {
   const ini = aFecha(clase.inicio);
   const fin = new Date(ini.getTime() + clase.duracionPrevistaMin * 60000);
@@ -120,10 +121,56 @@ function pintar() {
   const ahora = new Date();
 
   // --- Total pendiente (clases terminadas y no cobradas) ---
-  const pendiente = datos.clases
+  const sinCobrar = datos.clases
     .filter(c => c.importeCent != null && !c.cobradaEn)
-    .reduce((s, c) => s + c.importeCent, 0);
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const pendiente = sinCobrar.reduce((s, c) => s + c.importeCent, 0);
   $('totalPendiente').textContent = euros(pendiente);
+  $('numPendientes').textContent = sinCobrar.length
+    ? sinCobrar.length + (sinCobrar.length === 1 ? ' clase' : ' clases') : '';
+
+  // --- Lista "Sin cobrar" con casillas ---
+  [...seleccion].forEach(id => { if (!sinCobrar.some(c => c.id === id)) seleccion.delete(id); });
+  $('bloqueSinCobrar').hidden = !sinCobrar.length;
+  const ls = $('listaSinCobrar');
+  ls.replaceChildren();
+  sinCobrar.forEach(c => {
+    const al = alumnoPorId(c.alumnoId);
+    const casilla = el('input', { type: 'checkbox', className: 'marca', checked: seleccion.has(c.id) });
+    casilla.addEventListener('change', () => {
+      casilla.checked ? seleccion.add(c.id) : seleccion.delete(c.id);
+      pintarBotonCobrar(sinCobrar);
+    });
+    ls.append(el('label', { className: 'fila' }, casilla,
+      el('div', { className: 'filaTexto' },
+        el('div', { textContent: 'Clase ' + (al ? al.nombre : '?') }),
+        el('div', { className: 'sub', textContent: fmtDia.format(aFecha(c.inicio)) + ' · ' + textoDuracion(c.duracionMin) })),
+      el('span', { className: 'cifra', textContent: euros(c.importeCent) })));
+  });
+  pintarBotonCobrar(sinCobrar);
+
+  // --- Historial: clases terminadas, la más reciente primero ---
+  const hechas = datos.clases
+    .filter(c => c.duracionMin != null)
+    .sort((a, b) => b.inicio.localeCompare(a.inicio));
+  const lh = $('listaHistorial');
+  lh.replaceChildren();
+  if (!hechas.length) lh.append(el('div', { className: 'vacio', textContent: 'Aún no hay clases terminadas.' }));
+  hechas.forEach(c => {
+    const al = alumnoPorId(c.alumnoId);
+    const estado = c.cobradaEn
+      ? el('div', { className: 'sub estado-cobrada', textContent: '✓ Cobrada el ' + fmtFechaCorta.format(new Date(c.cobradaEn)) })
+      : el('div', { className: 'sub estado-pendiente', textContent: 'Pendiente de cobro' });
+    const fila = el('button', { className: 'fila tocable', type: 'button' },
+      el('div', { className: 'filaTexto' },
+        el('div', { textContent: 'Clase ' + (al ? al.nombre : '?') }),
+        el('div', { className: 'sub', textContent: fmtFechaCorta.format(aFecha(c.inicio)) + ' · ' +
+          textoDuracion(c.duracionMin) + ' · ' + euros(c.precioHoraCent) + '/h' }),
+        estado),
+      el('span', { className: 'cifra', textContent: euros(c.importeCent) }));
+    fila.addEventListener('click', () => tocarHistorial(c));
+    lh.append(fila);
+  });
 
   // --- Clases programadas (aún sin terminar), por fecha ---
   const programadas = datos.clases
@@ -302,6 +349,53 @@ $('formTerminar').addEventListener('submit', e => {
   guardar();
   $('dlgTerminar').close();
 });
+
+// --- Cobros ---
+const seleccion = new Set();   // ids de clases marcadas en "Sin cobrar"
+
+function pintarBotonCobrar(sinCobrar) {
+  const elegidas = sinCobrar.filter(c => seleccion.has(c.id));
+  const total = elegidas.reduce((s, c) => s + c.importeCent, 0);
+  $('btnCobrar').hidden = !elegidas.length;
+  $('btnCobrar').textContent = 'Marcar como cobrado · ' + euros(total);
+  $('btnSelTodas').textContent = elegidas.length === sinCobrar.length ? 'Quitar selección' : 'Seleccionar todas';
+}
+
+$('btnSelTodas').addEventListener('click', () => {
+  const sinCobrar = datos.clases.filter(c => c.importeCent != null && !c.cobradaEn);
+  const todas = sinCobrar.every(c => seleccion.has(c.id));
+  seleccion.clear();
+  if (!todas) sinCobrar.forEach(c => seleccion.add(c.id));
+  pintar();
+});
+
+$('btnCobrar').addEventListener('click', () => {
+  const elegidas = datos.clases.filter(c => seleccion.has(c.id) && !c.cobradaEn);
+  if (!elegidas.length) return;
+  const total = elegidas.reduce((s, c) => s + c.importeCent, 0);
+  const n = elegidas.length;
+  if (!confirm('¿Marcar ' + n + (n === 1 ? ' clase como cobrada' : ' clases como cobradas') +
+               ' (' + euros(total) + ')?')) return;
+  const hoy = new Date().toISOString();
+  elegidas.forEach(c => c.cobradaEn = hoy);
+  seleccion.clear();
+  guardar();
+});
+
+// Tocar una clase del historial: deshacer el cobro o marcarla como cobrada
+function tocarHistorial(c) {
+  const al = alumnoPorId(c.alumnoId);
+  const desc = 'Clase ' + (al ? al.nombre : '?') + ' del ' + fmtFechaCorta.format(aFecha(c.inicio)) +
+               ' (' + euros(c.importeCent) + ')';
+  if (c.cobradaEn) {
+    if (!confirm('¿Deshacer el cobro?\n\n' + desc + '\nVolverá a quedar pendiente de cobro.')) return;
+    c.cobradaEn = null;
+  } else {
+    if (!confirm('¿Marcar como cobrada?\n\n' + desc)) return;
+    c.cobradaEn = new Date().toISOString();
+  }
+  guardar();
+}
 
 // --- Precio general ---
 $('formPrecio').addEventListener('submit', e => {

@@ -37,10 +37,19 @@
       <div class="card total">
         <div class="etiqueta">Pendiente de cobro</div>
         <div class="importe" id="totalPendiente">0,00 €</div>
+        <div class="sub" id="numPendientes"></div>
       </div>
       <div class="card">
         <div class="etiqueta">Próxima clase</div>
         <div id="proximaClase"></div>
+      </div>
+      <div id="bloqueSinCobrar" hidden>
+        <div class="cabecera">
+          <h2>Sin cobrar</h2>
+          <button type="button" class="enlace" id="btnSelTodas">Seleccionar todas</button>
+        </div>
+        <div class="card lista" id="listaSinCobrar"></div>
+        <button type="button" class="boton verde" id="btnCobrar" hidden></button>
       </div>
       <button class="boton" id="btnNuevaClase">+ Nueva clase</button>
       <h2>Programadas</h2>
@@ -50,7 +59,7 @@
     <!-- ============ HISTORIAL ============ -->
     <section id="historial" class="pantalla" hidden>
       <h1>Historial</h1>
-      <div class="card vacio">Aún no hay clases terminadas.</div>
+      <div class="card lista" id="listaHistorial"></div>
     </section>
 
     <!-- ============ AJUSTES ============ -->
