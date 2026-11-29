@@ -89,6 +89,9 @@ label.fila { cursor: pointer; }
 .cifra { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .estado-cobrada { color: #1f9d55; }
 .estado-pendiente { color: #d9822b; }
+.acciones { display: flex; flex-direction: column; align-items: center; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.enlace.peligro { color: #e5484d; }
+.aviso-dentro { background: var(--warn-bg); color: var(--warn-text); padding: 10px 12px; border-radius: 10px; font-size: 15px; }
 .ayuda { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 
 .aviso {

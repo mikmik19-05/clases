@@ -106,7 +106,7 @@
   <!-- ============ VENTANA: NUEVA CLASE ============ -->
   <dialog id="dlgClase">
     <form id="formClase">
-      <h3>Nueva clase</h3>
+      <h3 id="clTitulo">Nueva clase</h3>
       <label for="clAlumno">Alumno</label>
       <select id="clAlumno" required></select>
       <div class="fila2">
@@ -142,16 +142,42 @@
         <div class="importe" id="terImporte"></div>
       </div>
       <div class="botones">
-        <button type="button" class="boton secundario" data-cerrar>Cancelar</button>
+        <button type="button" class="boton secundario" data-cerrar>Cerrar</button>
         <button type="submit" class="boton">Clase terminada</button>
+      </div>
+      <div class="acciones">
+        <button type="button" class="enlace" id="btnTerCambiar">Cambiar fecha, hora o duración</button>
+        <button type="button" class="enlace peligro" id="btnTerBorrar">Cancelar y borrar la clase</button>
       </div>
     </form>
   </dialog>
 
+  <!-- ============ VENTANA: DETALLE DE CLASE TERMINADA ============ -->
+  <dialog id="dlgDetalle">
+    <h3 id="detTitulo"></h3>
+    <p class="sub" id="detFecha"></p>
+    <p id="detEstado"></p>
+    <label for="detDuracion">Duración</label>
+    <input id="detDuracion" type="range" min="1" max="8" step="1">
+    <div class="dur" id="detDurTexto"></div>
+    <div class="calculo">
+      <div class="sub" id="detPrecio"></div>
+      <div class="importe" id="detImporte"></div>
+    </div>
+    <button type="button" class="boton" id="btnDetGuardar" hidden>Guardar nueva duración</button>
+    <button type="button" class="boton secundario" id="btnDetCobro"></button>
+    <button type="button" class="boton secundario" data-cerrar>Cerrar</button>
+    <div class="acciones">
+      <button type="button" class="enlace" id="btnDetReabrir">Volver a «programada» (la terminé por error)</button>
+      <button type="button" class="enlace peligro" id="btnDetBorrar">Borrar la clase</button>
+    </div>
+  </dialog>
+
   <!-- ============ VENTANA: AÑADIR AL CALENDARIO ============ -->
   <dialog id="dlgCalendario">
-    <h3>Clase guardada</h3>
+    <h3 id="calTitulo">Clase guardada</h3>
     <p id="calResumen"></p>
+    <p id="calAviso" class="aviso-dentro" hidden></p>
     <a class="boton" id="calEnlace" href="#">📅 Añadir al calendario</a>
     <button type="button" class="boton secundario" data-cerrar>Ahora no</button>
   </dialog>

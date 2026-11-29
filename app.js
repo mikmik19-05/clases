@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '0.6';   // debe coincidir con version.txt; sube con cada cambio
+const VERSION = '0.7';   // debe coincidir con version.txt; sube con cada cambio
 const $ = id => document.getElementById(id);
 
 /* =====================================================================
@@ -97,6 +97,7 @@ function crearIcs(clase) {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clases particulares//ES', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     'UID:' + clase.uid,
+    'SEQUENCE:' + (clase.secuencia || 0),
     'DTSTAMP:' + utc(new Date()),
     'DTSTART:' + utc(ini),
     'DTEND:' + utc(fin),
@@ -269,16 +270,23 @@ let volverANuevaClase = false;
 function pintarDuracionClase() { $('clDurTexto').textContent = textoDuracion($('clDuracion').value * 30); }
 $('clDuracion').addEventListener('input', pintarDuracionClase);
 
+let claseEditando = null;   // null = nueva clase; si no, la clase programada que se cambia
+
+function rellenarAlumnos() {
+  $('clAlumno').replaceChildren(...[...datos.alumnos]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map(a => el('option', { value: a.id, textContent: a.nombre })));
+}
+
 function abrirNuevaClase() {
   if (!datos.alumnos.length) {
     alert('Primero añade un alumno.');
     volverANuevaClase = true;
     return abrirAlumno(null);
   }
-  const sel = $('clAlumno');
-  sel.replaceChildren(...[...datos.alumnos]
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-    .map(a => el('option', { value: a.id, textContent: a.nombre })));
+  claseEditando = null;
+  $('clTitulo').textContent = 'Nueva clase';
+  rellenarAlumnos();
   const manana = new Date(); manana.setDate(manana.getDate() + 1);
   $('clFecha').value = manana.getFullYear() + '-' + pad(manana.getMonth() + 1) + '-' + pad(manana.getDate());
   $('clHora').value = '17:00';
@@ -288,31 +296,79 @@ function abrirNuevaClase() {
 }
 $('btnNuevaClase').addEventListener('click', abrirNuevaClase);
 
-$('formClase').addEventListener('submit', e => {
-  e.preventDefault();
-  if (!$('clFecha').value || !$('clHora').value) return alert('Indica fecha y hora.');
-  const clase = {
-    id: nuevoId(),
-    uid: nuevoId() + '@clases',
-    alumnoId: $('clAlumno').value,
-    inicio: $('clFecha').value + 'T' + $('clHora').value.slice(0, 5),
-    duracionPrevistaMin: $('clDuracion').value * 30,
-    duracionMin: null, precioHoraCent: null, importeCent: null,
-    terminadaEn: null, cobradaEn: null
-  };
-  datos.clases.push(clase);
-  guardar();
-  $('dlgClase').close();
+function abrirCambiarClase(clase) {
+  claseEditando = clase;
+  $('clTitulo').textContent = 'Cambiar clase';
+  rellenarAlumnos();
+  $('clAlumno').value = clase.alumnoId;
+  $('clFecha').value = clase.inicio.slice(0, 10);
+  $('clHora').value = clase.inicio.slice(11, 16);
+  $('clDuracion').value = clase.duracionPrevistaMin / 30;
+  pintarDuracionClase();
+  $('dlgClase').showModal();
+}
 
-  // Ofrecer añadirla al calendario
+// Muestra la ventana con el botón "Añadir al calendario" (y un aviso si es un cambio)
+function ofrecerCalendario(clase, titulo, aviso) {
   const al = alumnoPorId(clase.alumnoId);
-  $('calResumen').textContent = 'Clase ' + al.nombre + ' · ' + textoFechaClase(clase);
+  $('calTitulo').textContent = titulo;
+  $('calResumen').textContent = 'Clase ' + (al ? al.nombre : '?') + ' · ' + textoFechaClase(clase);
+  $('calAviso').hidden = !aviso;
+  $('calAviso').textContent = aviso || '';
   const viejo = $('calEnlace'), nuevo = viejo.cloneNode(true);   // quita el clic anterior
   viejo.replaceWith(nuevo);
   enlaceCalendario(nuevo, clase);
   nuevo.addEventListener('click', () => setTimeout(() => $('dlgCalendario').close(), 500));
   $('dlgCalendario').showModal();
+}
+
+$('formClase').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('clFecha').value || !$('clHora').value) return alert('Indica fecha y hora.');
+  const valores = {
+    alumnoId: $('clAlumno').value,
+    inicio: $('clFecha').value + 'T' + $('clHora').value.slice(0, 5),
+    duracionPrevistaMin: $('clDuracion').value * 30
+  };
+
+  if (claseEditando) {
+    const c = claseEditando;
+    const cambio = c.alumnoId !== valores.alumnoId || c.inicio !== valores.inicio ||
+                   c.duracionPrevistaMin !== valores.duracionPrevistaMin;
+    Object.assign(c, valores);
+    c.secuencia = (c.secuencia || 0) + 1;
+    guardar();
+    $('dlgClase').close();
+    if (cambio) {
+      ofrecerCalendario(c, 'Clase cambiada',
+        '⚠️ Revisa el calendario del iPhone: borra el evento antiguo de esta clase y añade el nuevo con el botón de abajo.');
+    }
+    return;
+  }
+
+  const clase = Object.assign({
+    id: nuevoId(),
+    uid: nuevoId() + '@clases',
+    duracionMin: null, precioHoraCent: null, importeCent: null,
+    terminadaEn: null, cobradaEn: null
+  }, valores);
+  datos.clases.push(clase);
+  guardar();
+  $('dlgClase').close();
+  ofrecerCalendario(clase, 'Clase guardada', '');
 });
+
+// Borrar (cancelar) una clase, con aviso para revisar el calendario
+function borrarClase(c) {
+  const al = alumnoPorId(c.alumnoId);
+  const desc = 'Clase ' + (al ? al.nombre : '?') + ' · ' + textoFechaClase(c);
+  if (!confirm('¿Borrar esta clase?\n\n' + desc + '\n\nNo se puede deshacer.')) return false;
+  datos.clases = datos.clases.filter(x => x.id !== c.id);
+  seleccion.delete(c.id);
+  guardar();
+  alert('Clase borrada.\n\n⚠️ Revisa el calendario del iPhone y borra el evento «' + desc + '» si lo tenías añadido.');
+  return true;
+}
 
 // --- Terminar clase: duración real e importe ---
 // Importe = precio/hora × minutos / 60, redondeado al céntimo. 1 h 30 min a 20 € = 30 €.
@@ -350,6 +406,14 @@ $('formTerminar').addEventListener('submit', e => {
   $('dlgTerminar').close();
 });
 
+$('btnTerCambiar').addEventListener('click', () => {
+  $('dlgTerminar').close();
+  abrirCambiarClase(claseTerminando);
+});
+$('btnTerBorrar').addEventListener('click', () => {
+  if (borrarClase(claseTerminando)) $('dlgTerminar').close();
+});
+
 // --- Cobros ---
 const seleccion = new Set();   // ids de clases marcadas en "Sin cobrar"
 
@@ -382,20 +446,71 @@ $('btnCobrar').addEventListener('click', () => {
   guardar();
 });
 
-// Tocar una clase del historial: deshacer el cobro o marcarla como cobrada
+// --- Detalle de una clase terminada (desde el historial) ---
+let claseDetalle = null;
+
+function pintarDetalle() {
+  const c = claseDetalle;
+  const min = $('detDuracion').value * 30;
+  $('detDurTexto').textContent = textoDuracion(min);
+  $('detPrecio').textContent = 'A ' + euros(c.precioHoraCent) + '/h (precio de esta clase)';
+  $('detImporte').textContent = euros(calcularImporte(c.precioHoraCent, min));
+  $('btnDetGuardar').hidden = min === c.duracionMin;
+}
+$('detDuracion').addEventListener('input', pintarDetalle);
+
 function tocarHistorial(c) {
+  claseDetalle = c;
   const al = alumnoPorId(c.alumnoId);
-  const desc = 'Clase ' + (al ? al.nombre : '?') + ' del ' + fmtFechaCorta.format(aFecha(c.inicio)) +
-               ' (' + euros(c.importeCent) + ')';
+  $('detTitulo').textContent = 'Clase ' + (al ? al.nombre : '?');
+  $('detFecha').textContent = textoFechaClase(c);
+  $('detEstado').className = 'sub ' + (c.cobradaEn ? 'estado-cobrada' : 'estado-pendiente');
+  $('detEstado').textContent = c.cobradaEn
+    ? '✓ Cobrada el ' + fmtFechaCorta.format(new Date(c.cobradaEn)) : 'Pendiente de cobro';
+  $('detDuracion').value = c.duracionMin / 30;
+  $('btnDetCobro').textContent = c.cobradaEn ? 'Deshacer cobro' : 'Marcar como cobrada';
+  $('btnDetReabrir').hidden = !!c.cobradaEn;
+  pintarDetalle();
+  $('dlgDetalle').showModal();
+}
+
+$('btnDetGuardar').addEventListener('click', () => {
+  const c = claseDetalle;
+  const min = $('detDuracion').value * 30;
+  let msg = '¿Corregir la duración a ' + textoDuracion(min) + '?\nNuevo importe: ' +
+            euros(calcularImporte(c.precioHoraCent, min));
+  if (c.cobradaEn) msg += '\n\nOjo: esta clase ya está marcada como cobrada.';
+  if (!confirm(msg)) return;
+  c.duracionMin = min;
+  c.importeCent = calcularImporte(c.precioHoraCent, min);
+  guardar();
+  $('dlgDetalle').close();
+});
+
+$('btnDetCobro').addEventListener('click', () => {
+  const c = claseDetalle;
   if (c.cobradaEn) {
-    if (!confirm('¿Deshacer el cobro?\n\n' + desc + '\nVolverá a quedar pendiente de cobro.')) return;
+    if (!confirm('¿Deshacer el cobro? La clase volverá a quedar pendiente de cobro.')) return;
     c.cobradaEn = null;
   } else {
-    if (!confirm('¿Marcar como cobrada?\n\n' + desc)) return;
     c.cobradaEn = new Date().toISOString();
   }
   guardar();
-}
+  $('dlgDetalle').close();
+});
+
+// Por si se marcó como terminada por error: vuelve a "Programadas"
+$('btnDetReabrir').addEventListener('click', () => {
+  const c = claseDetalle;
+  if (!confirm('¿Volver a poner esta clase como programada? Se quitará su importe.')) return;
+  Object.assign(c, { duracionMin: null, precioHoraCent: null, importeCent: null, terminadaEn: null, cobradaEn: null });
+  guardar();
+  $('dlgDetalle').close();
+});
+
+$('btnDetBorrar').addEventListener('click', () => {
+  if (borrarClase(claseDetalle)) $('dlgDetalle').close();
+});
 
 // --- Precio general ---
 $('formPrecio').addEventListener('submit', e => {
