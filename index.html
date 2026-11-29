@@ -5,132 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Clases">
+<meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="icon" href="iconos/icono-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Prueba calendario</title>
-<style>
-  :root { --bg:#f6f6f8; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --accent:#0a7cff; --line:#e3e3e8; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#9a9aa0; --accent:#3d9bff; --line:#333; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text);
-         font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-         padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  p.sub { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
-  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:16px; }
-  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
-  label:first-child { margin-top:0; }
-  input[type=text], input[type=date], input[type=time] {
-    width:100%; font-size:17px; padding:10px; border:1px solid var(--line); border-radius:10px;
-    background:var(--bg); color:var(--text); -webkit-appearance:none; appearance:none; min-height:44px; }
-  input[type=range] { width:100%; }
-  .dur { font-weight:600; font-size:20px; text-align:center; margin-top:4px; }
-  button, a.btn { display:block; width:100%; text-align:center; text-decoration:none; font-size:17px;
-    padding:14px; border:0; border-radius:12px; background:var(--accent); color:#fff; margin-top:10px; cursor:pointer; }
-  .btn small { display:block; opacity:.8; font-size:13px; }
-  .info { font-size:13px; color:var(--muted); }
-  #modo { font-weight:600; }
-</style>
+<link rel="stylesheet" href="app.css">
+<title>Clases</title>
 </head>
 <body>
-  <h1>Prueba del calendario</h1>
-  <p class="sub">Paso 1 · Abierta como: <span id="modo"></span></p>
-
-  <div class="card">
-    <label for="nombre">Alumno</label>
-    <input id="nombre" type="text" value="Prueba">
-    <label for="fecha">Fecha</label>
-    <input id="fecha" type="date">
-    <label for="hora">Hora</label>
-    <input id="hora" type="time" value="17:00" step="1800">
-    <label for="duracion">Duración</label>
-    <input id="duracion" type="range" min="1" max="8" step="1" value="2">
-    <div class="dur" id="durTexto"></div>
+  <!-- Aviso si se abre en Safari en vez de desde el icono -->
+  <div id="avisoSafari" class="aviso" hidden>
+    <strong>Abre la app desde el icono.</strong>
+    En Safari el calendario no funciona bien y los datos se guardan aparte.
+    Si aún no tienes el icono: botón <em>Compartir</em> → <em>Añadir a pantalla de inicio</em>.
   </div>
 
-  <div class="card">
-    <p class="info">Prueba los cuatro botones. Apunta cuáles te ofrecen «Añadir al calendario» y si el evento queda con la fecha, hora y duración correctas.</p>
-    <a class="btn" id="btnA" href="#">A · Descargar .ics<small>enlace de descarga</small></a>
-    <button class="btn" id="btnB">B · Compartir .ics<small>menú Compartir del iPhone</small></button>
-    <a class="btn" id="btnC" href="#">C · Abrir .ics<small>enlace directo</small></a>
-    <a class="btn" href="prueba.ics">D · Archivo fijo de prueba<small>sábado 5 dic 2026, 17:00–18:00</small></a>
-  </div>
+  <main>
+    <section id="inicio" class="pantalla">
+      <h1>Clases</h1>
+      <div class="card total">
+        <div class="etiqueta">Pendiente de cobro</div>
+        <div class="importe" id="totalPendiente">0,00 €</div>
+      </div>
+      <div class="card">
+        <div class="etiqueta">Próxima clase</div>
+        <div id="proximaClase" class="vacio">No hay clases programadas</div>
+      </div>
+    </section>
 
-<script>
-const $ = id => document.getElementById(id);
+    <section id="historial" class="pantalla" hidden>
+      <h1>Historial</h1>
+      <div class="card vacio">Aún no hay clases.</div>
+    </section>
 
-// Mostrar si está abierta en Safari o desde la pantalla de inicio
-const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-$('modo').textContent = standalone ? 'icono de pantalla de inicio' : 'navegador (Safari)';
+    <section id="ajustes" class="pantalla" hidden>
+      <h1>Ajustes</h1>
+      <div class="card vacio">Aquí irán el precio por hora y las copias de seguridad.</div>
+      <p class="version">Versión <span id="version"></span></p>
+    </section>
+  </main>
 
-// Fecha por defecto: mañana
-const manana = new Date(); manana.setDate(manana.getDate() + 1);
-$('fecha').value = manana.toISOString().slice(0, 10);
+  <nav class="pestanas">
+    <button data-pantalla="inicio" class="activa"><span class="ico">⌂</span>Inicio</button>
+    <button data-pantalla="historial"><span class="ico">☰</span>Historial</button>
+    <button data-pantalla="ajustes"><span class="ico">⚙</span>Ajustes</button>
+  </nav>
 
-function textoDuracion(medias) {
-  const min = medias * 30, h = Math.floor(min / 60), m = min % 60;
-  return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m ? m + ' min' : '');
-}
-function pintarDuracion() { $('durTexto').textContent = textoDuracion(+$('duracion').value); }
-$('duracion').addEventListener('input', () => { pintarDuracion(); actualizarEnlaces(); });
-pintarDuracion();
-
-// ---- Generación del archivo .ics ----
-const pad = n => String(n).padStart(2, '0');
-const utc = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
-                 pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
-const escapar = s => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-
-function crearIcs() {
-  const [y, mo, d] = $('fecha').value.split('-').map(Number);
-  const [h, mi] = $('hora').value.split(':').map(Number);
-  const inicio = new Date(y, mo - 1, d, h, mi);              // hora local del teléfono
-  const fin = new Date(inicio.getTime() + $('duracion').value * 30 * 60000);
-  const uid = 'clase-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '@clases';
-  return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clases particulares//ES', 'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    'UID:' + uid,
-    'DTSTAMP:' + utc(new Date()),
-    'DTSTART:' + utc(inicio),
-    'DTEND:' + utc(fin),
-    'SUMMARY:' + escapar('Clase ' + $('nombre').value.trim()),
-    'END:VEVENT', 'END:VCALENDAR', ''
-  ].join('\r\n');
-}
-const nombreArchivo = () => 'clase-' + $('fecha').value + '.ics';
-
-// A: enlace de descarga con Blob
-$('btnA').addEventListener('click', e => {
-  const blob = new Blob([crearIcs()], { type: 'text/calendar;charset=utf-8' });
-  const a = $('btnA');
-  a.href = URL.createObjectURL(blob);
-  a.download = nombreArchivo();
-  // el navegador sigue el enlace normalmente
-});
-
-// B: menú Compartir
-$('btnB').addEventListener('click', async () => {
-  try {
-    const file = new File([crearIcs()], nombreArchivo(), { type: 'text/calendar' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Clase' });
-    } else {
-      alert('Este navegador no permite compartir archivos.');
-    }
-  } catch (err) {
-    if (err.name !== 'AbortError') alert('Error al compartir: ' + err.message);
-  }
-});
-
-// C: enlace directo data:
-function actualizarEnlaces() {
-  $('btnC').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(crearIcs());
-}
-['nombre', 'fecha', 'hora'].forEach(id => $(id).addEventListener('input', actualizarEnlaces));
-actualizarEnlaces();
-</script>
+  <script src="app.js"></script>
 </body>
 </html>
