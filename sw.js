@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Estrategia: intenta descargar siempre la versión nueva; si no hay internet, usa la copia guardada.
-const CACHE = 'clases-v1';
+const CACHE = 'clases-v3';
 const ARCHIVOS = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'

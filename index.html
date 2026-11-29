@@ -24,6 +24,7 @@
   </div>
 
   <main>
+    <!-- ============ INICIO ============ -->
     <section id="inicio" class="pantalla">
       <h1>Clases</h1>
       <div class="card total">
@@ -32,18 +33,27 @@
       </div>
       <div class="card">
         <div class="etiqueta">Próxima clase</div>
-        <div id="proximaClase" class="vacio">No hay clases programadas</div>
+        <div id="proximaClase"></div>
       </div>
+      <button class="boton" id="btnNuevaClase">+ Nueva clase</button>
+      <h2>Programadas</h2>
+      <div class="card lista" id="listaProgramadas"></div>
     </section>
 
+    <!-- ============ HISTORIAL ============ -->
     <section id="historial" class="pantalla" hidden>
       <h1>Historial</h1>
-      <div class="card vacio">Aún no hay clases.</div>
+      <div class="card vacio">Aún no hay clases terminadas.</div>
     </section>
 
+    <!-- ============ AJUSTES ============ -->
     <section id="ajustes" class="pantalla" hidden>
       <h1>Ajustes</h1>
-      <div class="card vacio">Aquí irán el precio por hora y las copias de seguridad.</div>
+      <h2>Alumnos</h2>
+      <div class="card lista" id="listaAlumnos"></div>
+      <button class="boton secundario" id="btnNuevoAlumno">+ Añadir alumno</button>
+      <h2>Precio</h2>
+      <div class="card vacio">Precio general: <span id="precioGeneral"></span> por hora. (Se podrá cambiar en el paso 4.)</div>
       <p class="version">Versión <span id="version"></span></p>
     </section>
   </main>
@@ -53,6 +63,56 @@
     <button data-pantalla="historial"><span class="ico">☰</span>Historial</button>
     <button data-pantalla="ajustes"><span class="ico">⚙</span>Ajustes</button>
   </nav>
+
+  <!-- ============ VENTANA: ALUMNO ============ -->
+  <dialog id="dlgAlumno">
+    <form id="formAlumno">
+      <h3 id="tituloAlumno">Nuevo alumno</h3>
+      <label for="alNombre">Nombre</label>
+      <input id="alNombre" type="text" autocomplete="off" required>
+      <label for="alPrecio">Precio por hora (€)</label>
+      <input id="alPrecio" type="text" inputmode="decimal" autocomplete="off">
+      <p class="ayuda">Déjalo vacío para usar el precio general (<span class="precioGeneralTxt"></span>).</p>
+      <div class="botones">
+        <button type="button" class="boton secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ VENTANA: NUEVA CLASE ============ -->
+  <dialog id="dlgClase">
+    <form id="formClase">
+      <h3>Nueva clase</h3>
+      <label for="clAlumno">Alumno</label>
+      <select id="clAlumno" required></select>
+      <div class="fila2">
+        <div>
+          <label for="clFecha">Fecha</label>
+          <input id="clFecha" type="date" required>
+        </div>
+        <div>
+          <label for="clHora">Hora</label>
+          <input id="clHora" type="time" required>
+        </div>
+      </div>
+      <label for="clDuracion">Duración</label>
+      <input id="clDuracion" type="range" min="1" max="8" step="1" value="2">
+      <div class="dur" id="clDurTexto"></div>
+      <div class="botones">
+        <button type="button" class="boton secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ VENTANA: AÑADIR AL CALENDARIO ============ -->
+  <dialog id="dlgCalendario">
+    <h3>Clase guardada</h3>
+    <p id="calResumen"></p>
+    <a class="boton" id="calEnlace" href="#">📅 Añadir al calendario</a>
+    <button type="button" class="boton secundario" data-cerrar>Ahora no</button>
+  </dialog>
 
   <script src="app.js"></script>
 </body>

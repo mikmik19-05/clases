@@ -1,16 +1,277 @@
 'use strict';
 
-const VERSION = '0.2';   // sube con cada cambio para comprobar que el iPhone se ha actualizado
+const VERSION = '0.3';   // sube con cada cambio para comprobar que el iPhone se ha actualizado
 const $ = id => document.getElementById(id);
 
+/* =====================================================================
+   DATOS — se guardan solo en este dispositivo (localStorage)
+   Importes en céntimos para evitar errores de redondeo.
+   ===================================================================== */
+const CLAVE = 'clases-datos';
+const DATOS_INICIALES = {
+  formato: 1,
+  ajustes: { precioHoraCent: 2000 },
+  alumnos: [],   // { id, nombre, precioHoraCent (null = precio general) }
+  clases: []     // { id, uid, alumnoId, inicio 'AAAA-MM-DDTHH:MM', duracionPrevistaMin,
+                 //   duracionMin, precioHoraCent, importeCent, terminadaEn, cobradaEn }
+};
+
+function cargar() {
+  try {
+    const texto = localStorage.getItem(CLAVE);
+    if (texto) return Object.assign(structuredClone(DATOS_INICIALES), JSON.parse(texto));
+  } catch (e) { console.error('No se pudieron leer los datos', e); }
+  return structuredClone(DATOS_INICIALES);
+}
+let datos = cargar();
+
+function guardar() {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(datos));
+  } catch (e) {
+    alert('¡No se han podido guardar los datos! ' + e.message);
+  }
+  pintar();
+}
+
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* =====================================================================
+   FORMATOS
+   ===================================================================== */
+const euros = cent => (cent / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+
+function textoDuracion(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return (h ? h + ' h' : '') + (h && m ? ' ' : '') + (m ? m + ' min' : '');
+}
+
+// '2026-12-05T17:00' -> Date en hora local
+function aFecha(inicio) {
+  const [f, h] = inicio.split('T');
+  const [y, mo, d] = f.split('-').map(Number);
+  const [hh, mm] = h.split(':').map(Number);
+  return new Date(y, mo - 1, d, hh, mm);
+}
+const fmtDia = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+const fmtHora = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
+function textoFechaClase(clase) {
+  const ini = aFecha(clase.inicio);
+  const fin = new Date(ini.getTime() + clase.duracionPrevistaMin * 60000);
+  return fmtDia.format(ini) + ' · ' + fmtHora.format(ini) + '–' + fmtHora.format(fin);
+}
+
+// "22,5" -> 2250 ; vacío -> null ; inválido -> NaN
+function leerPrecio(texto) {
+  const t = texto.trim().replace('€', '').replace(',', '.');
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : NaN;
+}
+
+const alumnoPorId = id => datos.alumnos.find(a => a.id === id);
+const precioDeAlumno = a => a.precioHoraCent ?? datos.ajustes.precioHoraCent;
+
+// Crea un elemento HTML de forma segura (sin interpretar el texto como HTML)
+function el(tag, props = {}, ...hijos) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  hijos.forEach(h => e.append(h));
+  return e;
+}
+
+/* =====================================================================
+   CALENDARIO (.ics) — método A: enlace de descarga, comprobado en iPhone
+   ===================================================================== */
+const pad = n => String(n).padStart(2, '0');
+const utc = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
+                 pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
+const escaparIcs = s => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+function crearIcs(clase) {
+  const alumno = alumnoPorId(clase.alumnoId);
+  const ini = aFecha(clase.inicio);
+  const fin = new Date(ini.getTime() + clase.duracionPrevistaMin * 60000);
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clases particulares//ES', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:' + clase.uid,
+    'DTSTAMP:' + utc(new Date()),
+    'DTSTART:' + utc(ini),
+    'DTEND:' + utc(fin),
+    'SUMMARY:' + escaparIcs('Clase ' + (alumno ? alumno.nombre : '')),
+    'END:VEVENT', 'END:VCALENDAR', ''
+  ].join('\r\n');
+}
+
+// Prepara un enlace para que, al pulsarlo, descargue el .ics de esa clase
+function enlaceCalendario(a, clase) {
+  a.addEventListener('click', () => {
+    const blob = new Blob([crearIcs(clase)], { type: 'text/calendar;charset=utf-8' });
+    a.href = URL.createObjectURL(blob);
+    a.download = 'clase-' + clase.inicio.slice(0, 10) + '.ics';
+  });
+}
+
+/* =====================================================================
+   PINTAR PANTALLAS
+   ===================================================================== */
+function pintar() {
+  const ahora = new Date();
+
+  // --- Total pendiente (clases terminadas y no cobradas) ---
+  const pendiente = datos.clases
+    .filter(c => c.importeCent != null && !c.cobradaEn)
+    .reduce((s, c) => s + c.importeCent, 0);
+  $('totalPendiente').textContent = euros(pendiente);
+
+  // --- Clases programadas (aún sin terminar), por fecha ---
+  const programadas = datos.clases
+    .filter(c => c.duracionMin == null)
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+  const proxima = programadas.find(c => aFecha(c.inicio) >= ahora);
+  const caja = $('proximaClase');
+  caja.replaceChildren();
+  if (proxima) {
+    const al = alumnoPorId(proxima.alumnoId);
+    caja.append(el('div', { className: 'proxNombre', textContent: 'Clase ' + (al ? al.nombre : '?') }),
+                el('div', { className: 'proxFecha', textContent: textoFechaClase(proxima) }));
+  } else {
+    caja.append(el('div', { className: 'vacio', textContent: 'No hay clases programadas' }));
+  }
+
+  const lista = $('listaProgramadas');
+  lista.replaceChildren();
+  if (!programadas.length) {
+    lista.append(el('div', { className: 'vacio', textContent: 'Ninguna. Pulsa «+ Nueva clase».' }));
+  }
+  programadas.forEach(c => {
+    const al = alumnoPorId(c.alumnoId);
+    const cal = el('a', { className: 'mini', href: '#', textContent: '📅', title: 'Añadir al calendario' });
+    enlaceCalendario(cal, c);
+    lista.append(el('div', { className: 'fila' + (aFecha(c.inicio) < ahora ? ' pasada' : '') },
+      el('div', { className: 'filaTexto' },
+        el('div', { textContent: 'Clase ' + (al ? al.nombre : '?') }),
+        el('div', { className: 'sub', textContent: textoFechaClase(c) + ' · ' + textoDuracion(c.duracionPrevistaMin) })),
+      cal));
+  });
+
+  // --- Alumnos ---
+  const la = $('listaAlumnos');
+  la.replaceChildren();
+  if (!datos.alumnos.length) la.append(el('div', { className: 'vacio', textContent: 'Aún no hay alumnos.' }));
+  [...datos.alumnos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).forEach(a => {
+    const fila = el('button', { className: 'fila tocable' },
+      el('div', { className: 'filaTexto' },
+        el('div', { textContent: a.nombre }),
+        el('div', { className: 'sub', textContent: euros(precioDeAlumno(a)) + '/h' +
+          (a.precioHoraCent == null ? ' (general)' : '') })),
+      el('span', { className: 'flecha', textContent: '›' }));
+    fila.addEventListener('click', () => abrirAlumno(a));
+    la.append(fila);
+  });
+
+  // --- Ajustes ---
+  $('precioGeneral').textContent = euros(datos.ajustes.precioHoraCent);
+  document.querySelectorAll('.precioGeneralTxt').forEach(s => s.textContent = euros(datos.ajustes.precioHoraCent) + '/h');
+}
+
+/* =====================================================================
+   VENTANAS
+   ===================================================================== */
+document.querySelectorAll('[data-cerrar]').forEach(b =>
+  b.addEventListener('click', () => b.closest('dialog').close()));
+
+// --- Alumno (nuevo o editar) ---
+let alumnoEditando = null;
+function abrirAlumno(alumno) {
+  alumnoEditando = alumno;
+  $('tituloAlumno').textContent = alumno ? 'Editar alumno' : 'Nuevo alumno';
+  $('alNombre').value = alumno ? alumno.nombre : '';
+  $('alPrecio').value = alumno && alumno.precioHoraCent != null
+    ? String(alumno.precioHoraCent / 100).replace('.', ',') : '';
+  $('dlgAlumno').showModal();
+}
+$('btnNuevoAlumno').addEventListener('click', () => abrirAlumno(null));
+
+$('formAlumno').addEventListener('submit', e => {
+  e.preventDefault();
+  const nombre = $('alNombre').value.trim();
+  const precio = leerPrecio($('alPrecio').value);
+  if (!nombre) return alert('Escribe el nombre.');
+  if (Number.isNaN(precio)) return alert('El precio no es válido. Ejemplo: 20 o 22,50');
+  if (alumnoEditando) {
+    alumnoEditando.nombre = nombre;
+    alumnoEditando.precioHoraCent = precio;
+  } else {
+    datos.alumnos.push({ id: nuevoId(), nombre, precioHoraCent: precio });
+  }
+  guardar();
+  $('dlgAlumno').close();
+  // si veníamos de "Nueva clase" sin alumnos, seguimos con la clase
+  if (volverANuevaClase) { volverANuevaClase = false; abrirNuevaClase(); }
+});
+
+// --- Nueva clase ---
+let volverANuevaClase = false;
+function pintarDuracionClase() { $('clDurTexto').textContent = textoDuracion($('clDuracion').value * 30); }
+$('clDuracion').addEventListener('input', pintarDuracionClase);
+
+function abrirNuevaClase() {
+  if (!datos.alumnos.length) {
+    alert('Primero añade un alumno.');
+    volverANuevaClase = true;
+    return abrirAlumno(null);
+  }
+  const sel = $('clAlumno');
+  sel.replaceChildren(...[...datos.alumnos]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map(a => el('option', { value: a.id, textContent: a.nombre })));
+  const manana = new Date(); manana.setDate(manana.getDate() + 1);
+  $('clFecha').value = manana.getFullYear() + '-' + pad(manana.getMonth() + 1) + '-' + pad(manana.getDate());
+  $('clHora').value = '17:00';
+  $('clDuracion').value = 2;
+  pintarDuracionClase();
+  $('dlgClase').showModal();
+}
+$('btnNuevaClase').addEventListener('click', abrirNuevaClase);
+
+$('formClase').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!$('clFecha').value || !$('clHora').value) return alert('Indica fecha y hora.');
+  const clase = {
+    id: nuevoId(),
+    uid: nuevoId() + '@clases',
+    alumnoId: $('clAlumno').value,
+    inicio: $('clFecha').value + 'T' + $('clHora').value.slice(0, 5),
+    duracionPrevistaMin: $('clDuracion').value * 30,
+    duracionMin: null, precioHoraCent: null, importeCent: null,
+    terminadaEn: null, cobradaEn: null
+  };
+  datos.clases.push(clase);
+  guardar();
+  $('dlgClase').close();
+
+  // Ofrecer añadirla al calendario
+  const al = alumnoPorId(clase.alumnoId);
+  $('calResumen').textContent = 'Clase ' + al.nombre + ' · ' + textoFechaClase(clase);
+  const viejo = $('calEnlace'), nuevo = viejo.cloneNode(true);   // quita el clic anterior
+  viejo.replaceWith(nuevo);
+  enlaceCalendario(nuevo, clase);
+  nuevo.addEventListener('click', () => setTimeout(() => $('dlgCalendario').close(), 500));
+  $('dlgCalendario').showModal();
+});
+
+/* =====================================================================
+   NAVEGACIÓN, MODO ICONO, SIN CONEXIÓN
+   ===================================================================== */
 $('version').textContent = VERSION;
 
-// ---- ¿Abierta desde el icono o desde Safari? ----
 const desdeIcono = window.navigator.standalone === true ||
                    matchMedia('(display-mode: standalone)').matches;
 $('avisoSafari').hidden = desdeIcono;
 
-// ---- Navegación entre pantallas ----
 document.querySelectorAll('.pestanas button').forEach(boton => {
   boton.addEventListener('click', () => {
     const destino = boton.dataset.pantalla;
@@ -20,12 +281,14 @@ document.querySelectorAll('.pestanas button').forEach(boton => {
   });
 });
 
-// ---- Funcionamiento sin conexión ----
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('Sin modo offline:', err));
 }
-
-// ---- Pedir al navegador que no borre los datos ----
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
+
+// Al volver a la app (p. ej. al día siguiente), refrescar "próxima clase"
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pintar(); });
+
+pintar();
